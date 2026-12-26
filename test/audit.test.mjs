@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {audit,simulateAttach} from '../qa/audit.mjs';
+const now='2026-12-25T22:00:00Z';
+const base={tenant:'demo',provider:'meta',account:'page1',formId:'form1',leadId:'001',email:'visitor@example.invalid',submittedAt:'2026-12-25T19:00:00Z'};
+const contact={tenant:'demo',crm:'hubspot-test',contactId:'c1',email:base.email,marketingConsent:false};
+const scope={tenant:'demo',provider:'meta',account:'page1',crm:'hubspot-test',sourceComplete:true,crmComplete:true,ledgerComplete:true,from:'2026-09-01T00:00:00Z',through:now};
+const receipt=(e,c=contact)=>({...e,crm:c.crm,contactId:c.contactId});
+const scan=(over={})=>audit({events:[base],contacts:[contact],ledger:[],scopes:[scope],now,...over});
+test('one received lead is confirmed by event receipt and contact',()=>assert.equal(scan({ledger:[receipt(base)]})[0].status,'recorded'));
+test('two submissions by one historical contact are legitimate repeat inquiries, not duplicates',()=>{
+  const old={...base,leadId:'OLD',submittedAt:'2026-09-30T00:00:00Z'};
+  const r=scan({ledger:[receipt(old),receipt(base)]})[0];assert.equal(r.status,'recorded');assert.equal(r.repeatInquiry,true);assert.equal(r.priorInquiryCount,1);assert.equal(r.possibleDuplicateContacts,false);
+});
+test('20 retries of same lead ID remain one submission',()=>{const r=scan({events:Array.from({length:20},()=>({...base})),ledger:[receipt(base)]});assert.equal(r.length,1);assert.equal(r[0].deliveries,20);assert.equal(r[0].repeatInquiry,false)});
+test('20 different lead IDs are 20 submissions even with same email',()=>{const e=Array.from({length:20},(_,i)=>({...base,leadId:String(i),submittedAt:'2026-12-25T19:00:00Z'}));assert.equal(scan({events:e,ledger:e.map(x=>receipt(x))}).length,20)});
+test('duplicate CRM contacts require human review; never merge',()=>{const r=scan({contacts:[contact,{...contact,contactId:'c2'}]})[0];assert.equal(r.status,'ambiguous_contact_candidates');assert.equal(r.patch,'manual_identity_review_no_merge')});
+test('existing email but no event receipt is not a confirmed lost contact',()=>assert.equal(scan()[0].status,'existing_contact_candidate_missing_receipt'));
+test('no matching contact and no receipt is still a discrepancy not a verified lost sale',()=>assert.equal(scan({contacts:[]})[0].status,'no_contact_candidate_missing_receipt'));
+test('same email with different tenant must not be matched',()=>assert.equal(scan({contacts:[{...contact,tenant:'other'}]})[0].candidateCount,0));
+test('same email on another CRM does not count',()=>assert.equal(scan({contacts:[{...contact,crm:'salesforce-dev'}]})[0].candidateCount,0));
+test('same event ID across sources or accounts is not one event',()=>{
+  const other={...base,provider:'google',account:'ads1'};const r=scan({events:[base,other],scopes:[scope,{...scope,provider:'google',account:'ads1'}]});assert.equal(r.length,2);assert.notEqual(r[0].key,r[1].key);
+});
+test('same receipt delivered on other CRM cannot verify selected CRM',()=>assert.equal(scan({ledger:[{...receipt(base),crm:'other'}]})[0].status,'existing_contact_candidate_missing_receipt'));
+test('incomplete source pagination, contacts, or ledger cannot generate missing-receipt conclusion',()=>{for(const prop of ['sourceComplete','crmComplete','ledgerComplete']) assert.equal(scan({scopes:[{...scope,[prop]:false}]})[0].status,'coverage_unverified')});
+test('stale snapshot and wrong start date prevent firm discrepancy',()=>{for(const s of [{...scope,through:'2026-12-25T21:59:00Z'},{...scope,from:'2026-12-25T20:00:00Z'}])assert.equal(scan({scopes:[s]})[0].status,'coverage_unverified')});
+test('ambiguous scope does not infer missing receipt',()=>assert.equal(scan({scopes:[scope,scope]})[0].status,'coverage_unverified'));
+test('within grace period is not an incident',()=>assert.equal(scan({events:[{...base,submittedAt:'2026-12-25T21:30:00Z'}]})[0].status,'within_grace'));
+test('test and confirmed spam excluded; no inferred spam',()=>{assert.equal(scan({events:[{...base,test:true}]})[0].status,'excluded_test_or_confirmed_spam');assert.equal(scan({events:[{...base,spamConfirmed:true}]})[0].status,'excluded_test_or_confirmed_spam');assert.equal(scan({events:[{...base,spamSuspected:true}]})[0].status,'existing_contact_candidate_missing_receipt')});
+test('missing, numeric or invalid date IDs rejected, no time-zone guess',()=>{for(const e of [{...base,leadId:''},{...base,leadId:123},{...base,submittedAt:'2026-12-25T19:00:00'},{...base,submittedAt:'2026-12-26T00:00:00Z'}])assert.equal(scan({events:[e]})[0].status,'invalid_source')});
+test('conflicting same ID payload cannot silently deduplicate',()=>assert.equal(scan({events:[base,{...base,email:'different@example.invalid'}]})[0].status,'conflicting_source_payload'));
+test('receipt pointing to missing contact is not a match',()=>assert.equal(scan({ledger:[receipt(base)],contacts:[]})[0].status,'receipt_target_unverified'));
+test('same event linked to two contacts requires review',()=>assert.equal(scan({ledger:[receipt(base),receipt(base,{...contact,contactId:'c2'})]})[0].status,'conflicting_receipts'));
+test('normalized exact email only; aliases and similar names are not merged',()=>{assert.equal(scan({events:[{...base,email:' VISITOR@EXAMPLE.INVALID '}]})[0].candidateCount,1);assert.equal(scan({events:[{...base,email:'visitor+offer@example.invalid'}]})[0].candidateCount,0)});
+test('simulated attach preserves contact and prior receipt, can be rerun safely',()=>{
+ const old={...base,leadId:'OLD',submittedAt:'2026-09-30T00:00:00Z'}, ledger=[receipt(old)], contacts=[contact];
+ const args={ledger,contacts,event:base,contact,crm:contact.crm,approved:true};
+ const a=simulateAttach(args);assert.equal(a.changed,true);assert.equal(a.ledger.length,2);assert.equal(ledger.length,1);assert.equal(contacts[0].marketingConsent,false);
+ const b=simulateAttach({...args,ledger:a.ledger});assert.equal(b.changed,false);assert.equal(b.ledger.length,2);
+ const r=scan({ledger:b.ledger})[0];assert.equal(r.status,'recorded');assert.equal(r.repeatInquiry,true);assert.equal(r.priorInquiryCount,1);
+});
+test('simulated patch without authorization, with test/spam or wrong tenant fails',()=>{const args={ledger:[],contacts:[contact],event:base,contact,crm:contact.crm,approved:true};for(const x of [{approved:false},{event:{...base,test:true}},{event:{...base,spamConfirmed:true}},{event:{...base,tenant:'other'}},{crm:'other'}])assert.throws(()=>simulateAttach({...args,...x}))});
+test('simulated patch must never overwrite another receipt',()=>assert.throws(()=>simulateAttach({ledger:[receipt(base,{...contact,contactId:'c2'})],contacts:[contact],event:base,contact,crm:contact.crm,approved:true})));

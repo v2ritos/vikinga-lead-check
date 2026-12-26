@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {metaLead,googleLead,hubspotContact,salesforceContact,collectPages} from '../qa/adapters.mjs';
+const context={tenant:'demo',pageId:'P1'};
+const created='2026-12-25T19:00:00Z';
+const meta={id:'00012345678901234567890',form_id:'F1',created_time:created,field_data:[{name:'email',values:['person@example.invalid']}]};
+const google={lead_id:'G1',form_id:123,is_test:true,user_column_data:[{column_id:'EMAIL',string_value:'person@example.invalid'}]};
+const gc={tenant:'demo',accountId:'GAds1',submittedAt:created,verifiedRequest:true};
+test('Meta retrieved lead keeps exact text ID; notification alone cannot substitute lead',()=>{assert.equal(metaLead(meta,context).leadId,meta.id);assert.equal(metaLead({...meta,created_time:'2026-12-25T19:00:00+0000'},context).submittedAt,'2026-12-25T19:00:00+00:00');assert.throws(()=>metaLead({leadgen_id:meta.id},context))});
+test('Meta conflicting email fields rejected',()=>assert.throws(()=>metaLead({...meta,field_data:[{name:'email',values:['a@example.invalid','b@example.invalid']}]},context)));
+test('Google test indicator retained and origin must first be verified',()=>{const x=googleLead(google,gc);assert.equal(x.test,true);assert.equal(x.provider,'google');assert.equal(x.formId,'123');assert.throws(()=>googleLead(google,{...gc,verifiedRequest:false}));assert.throws(()=>googleLead({...google,is_test:undefined},gc))});
+test('Google unsafe numeric IDs fail rather than lose precision',()=>assert.throws(()=>googleLead({...google,form_id:9007199254740992},gc)));
+test('HubSpot contact ID and email map without changing identity',()=>assert.equal(hubspotContact({id:'001',properties:{email:'person@example.invalid'}},{tenant:'demo',crm:'hs1'}).contactId,'001'));
+test('Salesforce Leads and Contacts distinct; conversion link explicit, not guessed',()=>{const ctx={tenant:'demo',crm:'sf1'}, a=salesforceContact({attributes:{type:'Lead'},Id:'123',Email:'person@example.invalid',IsConverted:true,ConvertedContactId:'456'},ctx),b=salesforceContact({attributes:{type:'Contact'},Id:'456'},ctx);assert.equal(a.convertedContactId,'456');assert.equal(a.contactId,'Lead:123');assert.equal(b.contactId,'Contact:456')});
+test('pagination positive, empty explicit terminal page accepted',()=>{assert.deepEqual(collectPages([{cursor:null,ok:true,records:[1],next:'a'},{cursor:'a',ok:true,records:[2],next:null}]),{rows:[1,2],complete:true});assert.equal(collectPages([{cursor:null,ok:true,records:[],next:null}]).complete,true)});
+test('pagination 401/429/partial,truncation or loop never marked complete',()=>{const first={cursor:null,ok:true,records:[1],next:'a'};for(const pages of [[],[first],[first,{cursor:'a',ok:false,records:[]}],[first,{cursor:'a',ok:true,partial:true,records:[]}],[first,{cursor:'a',ok:true,records:[],next:'a'},{cursor:'a',ok:true,records:[]}],[{cursor:null,ok:true,records:[]}],[first,{cursor:'wrong',ok:true,records:[]}]])assert.equal(collectPages(pages).complete,false)});
