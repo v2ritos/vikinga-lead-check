@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Free lead reconciliation beta for marketing agencies. Compare actual Meta Lead Ads or other form submissions with CRM exports, find unmatched lead IDs and duplicate records, without uploading client data.">
+<meta name="robots" content="index,follow">
+<meta property="og:title" content="Vikinga Lead Check — Lead reconciliation for agencies">
+<meta property="og:description" content="Check whether your ad leads reached your CRM. Compare two CSV exports privately, in your browser. Free beta.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#101111">
+<title>Lead reconciliation audit for agencies | Vikinga Lead Check</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<header class="site-header"><a class="brand" href="https://vikingadigital.agency/" aria-label="Vikinga Digital Agency"><span class="brand-icon" aria-hidden="true">V<span>.</span></span><span>VIKINGA<small>DIGITAL AGENCY</small></span></a><nav aria-label="Main"><a href="#audit">Free audit</a><a href="#how">How it works</a><a href="#support">Get help</a></nav><a class="nav-beta" href="#audit">Start audit</a></header>
+<main>
+<section class="hero">
+<div class="hero-inner">
+<div class="hero-copy"><p class="product-label">VIKINGA LEAD CHECK <span>PUBLIC BETA</span></p><h1>Every lead.<br>Accounted for.</h1><p class="lede">You paid for the lead. Did it reach your CRM? Reconcile actual form submissions with existing CRM records and find the gaps before judging campaign performance.</p><div class="hero-actions"><a class="button primary" href="#audit">Run a free audit</a><button class="button ghost" id="demo">Try sample data</button></div><p class="privacy"><span aria-hidden="true">●</span> No sign-up. No uploads to Vikinga. No CRM changes.</p></div>
+<div class="hero-example" aria-label="Illustrative reconciliation example">
+<div class="example-top"><strong>Lead reconciliation</strong><span>SAMPLE DATA</span></div>
+<div class="example-number"><span>Matched in CRM</span><strong>86.4<span>%</span></strong></div>
+<div class="example-bar" aria-hidden="true"><span></span></div>
+<div class="example-stats"><div><span>Source records</span><strong>250</strong></div><div><span>Matched IDs</span><strong>216</strong></div><div><span>Needs review</span><strong class="accent">34</strong></div></div>
+<p>Illustrative only. Unmatched IDs require investigation; they are not proven lost sales.</p>
+</div>
+</div>
+</section>
+<section class="workspace" id="audit" aria-labelledby="audit-title">
+<div class="section-heading"><div><p class="overline">FREE CSV BETA</p><h2 id="audit-title">Reconcile your exports</h2><p>Use actual submitted lead records, not the attributed lead total from an ad dashboard.</p></div><button class="link-button" onclick="document.getElementById('demo').click()">Load example</button></div>
+<div class="audit-card">
+<div class="inputs-grid">
+<div class="input-card"><div class="input-heading"><span class="input-symbol" aria-hidden="true">S</span><div><h3>Source submissions</h3><p>Meta instant forms or another lead source</p></div></div><label class="file-label" for="sourceFile">Source CSV</label><input id="sourceFile" type="file" accept=".csv,text/csv"><div class="status" id="sStatus" aria-live="polite">No file selected.</div><label for="sourceColumn">Original lead ID column</label><select id="sourceColumn" disabled></select></div>
+<div class="input-card"><div class="input-heading"><span class="input-symbol" aria-hidden="true">C</span><div><h3>CRM records</h3><p>HubSpot, Salesforce or any CSV-compatible CRM</p></div></div><label class="file-label" for="crmFile">CRM CSV</label><input id="crmFile" type="file" accept=".csv,text/csv"><div class="status" id="cStatus" aria-live="polite">No file selected.</div><label for="crmColumn">Original lead ID column</label><select id="crmColumn" disabled></select></div>
+</div>
+<div class="audit-check"><label class="check"><input type="checkbox" id="scope"><span>I confirmed that both exports cover the same account, form and date range, and that the chosen columns refer to the same original lead ID. I've filtered out known test and spam records.</span></label><p class="hint">Only use records you are authorized to process. Export IDs as text to preserve leading zeros and long identifiers.</p></div>
+<div class="actions"><button class="button dark" id="compare" disabled>Reconcile records</button><button class="button secondary" id="reset">Clear data</button><span class="error" id="err" role="alert"></span></div>
+</div>
+<section class="result-card" id="result" hidden aria-live="polite">
+<div class="section-heading result-heading"><div><p class="overline" id="mode"></p><h2>Reconciliation results</h2></div><button class="button secondary" id="download">Export exceptions CSV</button></div>
+<div class="metrics"><div class="metric"><span>Unique source IDs</span><strong id="srcN"></strong></div><div class="metric good"><span>Matched in CRM</span><strong id="matchN"></strong></div><div class="metric alert"><span>Missing in CRM export</span><strong id="missingN"></strong></div><div class="metric"><span>Match rate</span><strong id="rate"></strong></div></div>
+<div class="note" id="scopeNote"></div><p id="quality" class="hint"></p>
+<h3>Exceptions to investigate</h3><div class="table-wrap"><table><thead><tr><th scope="col">Original lead ID</th><th scope="col">Source rows</th><th scope="col">CRM rows</th><th scope="col">Check</th></tr></thead><tbody id="rows"></tbody></table></div><p class="hint" id="rowNote"></p>
+<div class="next-step"><div><strong>Need to investigate or fix the integration?</strong><p>Vikinga can scope a repair. Do not include customer records in your first message.</p></div><a class="button dark" href="mailto:hello@vikingadigital.agency?subject=Lead%20Check%20%E2%80%94%20Integration%20review">Request a review</a></div>
+</section>
+</section>
+<section class="how" id="how"><div class="section-heading"><div><p class="overline">HOW IT WORKS</p><h2>Independent verification.<br>Nothing to migrate.</h2></div><p>Keep your advertising accounts and CRM. Start with the records you already have.</p></div>
+<div class="steps"><article><span class="step-no">01</span><h3>Export the same scope</h3><p>Choose one form, account and date range. Download source submissions and corresponding CRM records with the original platform ID.</p></article><article><span class="step-no">02</span><h3>Compare exact IDs</h3><p>See unique matches, source records not found in the CRM export, CRM-only IDs, repeated IDs and rows missing an ID.</p></article><article><span class="step-no">03</span><h3>Act on exceptions</h3><p>Download only ID-level discrepancies. Review mapping, filters and timing before recovering eligible records or changing an integration.</p></article></div>
+<div class="faq"><details><summary>Does this scan my Meta or CRM account automatically?</summary><p>Not in this beta. You select two CSV exports; matching runs automatically in your browser. Live API integrations and scheduled monitoring are future capabilities, subject to customer authorization and platform access.</p></details><details><summary>Does a missing ID prove a lost lead?</summary><p>No. It shows that the exact original ID is absent in the selected CRM export. Delayed records, filters, merged contacts, deleted records or incomplete ID mapping can explain the difference. This tool does not estimate lost sales, ad ROI or campaign causation.</p></details><details><summary>What happens to my files?</summary><p>The beta reads files locally with JavaScript. It does not upload their contents to Vikinga, store them in a database or persist them after the page is closed. Exported exceptions contain the IDs and counts, not names or contact information. Copy only data you have permission to process, and handle exports securely.</p></details><details><summary>Which files are supported?</summary><p>Header-based comma, semicolon or tab-separated CSV files, each up to 10 MB. Exact nonblank ID comparison trims outer whitespace and preserves case and leading zeros. Repeated IDs are not necessarily duplicate people. Blank ID rows are counted separately.</p></details></div>
+</section>
+<section class="support" id="support"><div><p class="overline">VIKINGA DIGITAL AGENCY</p><h2>Found a gap? Let's fix it.</h2><p>Request a scoped integration review. Automated monitoring and paid self-service are not available yet. No payment is requested during the beta.</p></div><a class="button primary" href="mailto:hello@vikingadigital.agency?subject=Vikinga%20Lead%20Check%20Beta%20%E2%80%94%20Integration%20review">Talk to Vikinga</a></section>
+</main>
+<footer><span>© Vikinga Digital Agency · Lead Check beta 0.2</span><a href="https://vikingadigital.agency/">Agency website</a><a href="#how">Data handling & limitations</a></footer>
+<script type="module" src="./app.mjs"></script>
+</body></html>

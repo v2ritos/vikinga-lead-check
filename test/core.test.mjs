@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseCSV,reconcile,safeCSV} from '../dist/core.mjs';
+const scan=(a,b)=>reconcile(parseCSV(a),0,parseCSV(b),0);
+test('all unique source IDs matched',()=>{let r=scan('id\n001\n002','id\n001\n002');assert.equal(r.source,2);assert.equal(r.matched,2);assert.equal(r.missing,0);assert.equal(r.exceptions.length,0)});
+test('missing, CRM-only, repeated IDs and blank IDs separated',()=>{let r=scan('id,status\n1001,s\n1002,s\n1003,s\n1004,s\n1005,s\n1005,s\n1006,s','id,stage\n1001,c\n1002,c\n1004,c\n1005,c\n1005,c\n9999,c\n,blank');assert.deepEqual([r.source,r.matched,r.missing,r.crmOnly,r.srcDup,r.crmDup,r.crmBlank],[6,4,2,1,1,1,1]);assert.equal(r.exceptions.find(e=>e.id==='1003').check,'Missing in CRM export')});
+test('same lead id in two records not counted twice',()=>{let r=scan('id\na\na','id\na\na');assert.deepEqual([r.source,r.matched,r.srcDup,r.crmDup],[1,1,1,1])});
+test('leading zeros and long numeric string IDs preserved',()=>{let r=scan('id\n0001\n123456789012345678901\n123456789012345678902','id\n0001\n123456789012345678902');assert.equal(r.matched,2);assert.equal(r.missing,1)});
+test('case sensitive and whitespace normalized',()=>{let r=scan('id\n abc \nABC','id\nabc');assert.deepEqual([r.matched,r.missing],[1,1])});
+test('empty sets do not invent matches',()=>{let r=scan('id,name\n,unknown','id\nother');assert.deepEqual([r.source,r.matched,r.missing,r.crmOnly,r.sourceBlank],[0,0,0,1,1])});
+test('BOM, CRLF, escaped quote, multiline and comma inside quoted field',()=>{let a=parseCSV('\uFEFFid,notes\r\n00001,"hello, \"\"quoted\"\"\nworld"\r\n');assert.deepEqual(a.rows[0],['00001','hello, "quoted"\nworld'])});
+test('semicolon and tab supported',()=>{assert.deepEqual(parseCSV('id;x\n1;2').rows,[['1','2']]);assert.deepEqual(parseCSV('id\tx\n1\t2').rows,[['1','2']])});
+test('malformed and duplicate headers rejected',()=>{assert.throws(()=>parseCSV('id,id\na,b'));assert.throws(()=>parseCSV('id,x\n1'));assert.throws(()=>parseCSV('id,x\n"1,2'));assert.throws(()=>parseCSV('id,x\n"1"x,2'));assert.throws(()=>parseCSV(''))});
+test('CSV export formula injection neutralized',()=>{assert.equal(safeCSV('=1+1'),'"\'=1+1"');assert.equal(safeCSV('@test'),'"\'@test"');assert.equal(safeCSV('ok, hi'),'"ok, hi"');assert.equal(safeCSV('a"b'),'"a""b"')});
+test('scale: 50,000 IDs with 2,000 missing',()=>{let A='id\n'+Array.from({length:50000},(_,i)=>'L'+i).join('\n'),B='id\n'+Array.from({length:48000},(_,i)=>'L'+i).join('\n');let r=scan(A,B);assert.deepEqual([r.source,r.matched,r.missing],[50000,48000,2000])});
